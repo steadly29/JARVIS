@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MARS JARVIS — Phase 1</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05070d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>MARS JARVIS — Phase 1</title>
 <style>
 :root{--c:#00e5ff;--c2:#7c4dff;--bg:#05070d;--t:#d8f6ff;--m:#6f8fa0;--g:rgba(255,255,255,.05);--b:rgba(0,229,255,.18)}
 *{box-sizing:border-box;margin:0}
@@ -72,7 +72,7 @@ input:focus{border-color:var(--c);box-shadow:0 0 10px rgba(0,229,255,.3)}
 <div class="row"><input id="cid" placeholder="xxxx.apps.googleusercontent.com"></div>
 <div class="row"><button class="btn" id="si">Sign in &amp; connect Drive</button><button class="btn warn" id="so">Sign out</button></div></div>
 <div class="card"><div class="row"><label class="m">Wake word</label><input id="ww" style="max-width:160px"></div>
-<div class="row"><label class="m"><input type="checkbox" id="sp"> Spoken responses</label></div></div></section>
+<div class="row"><label class="m"><input type="checkbox" id="sp"> Spoken responses</label></div><div class="row"><label class="m">Voice</label><select id="vo" style="flex:1;min-width:0"></select></div><div class="row" style="align-items:center"><label class="m">Pitch</label><input type="range" id="vp" min="0.5" max="1.5" step="0.05"><label class="m">Speed</label><input type="range" id="vr" min="0.6" max="1.4" step="0.05"><button class="btn" id="vt">Test</button></div></div></section>
 </main>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
@@ -106,7 +106,7 @@ function signOut(){if(token&&window.google)google.accounts.oauth2.revoke(token);
 
 /* ---------- Voice ---------- */
 function say(t,silent){log('j',t);status(t);D.conversations.push({t:Date.now(),jarvis:t});D.conversations=D.conversations.slice(-100);ls('jv_cache',JSON.stringify(D));
- if(silent||muted||!D.settings.speak||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);
+ if(silent||muted||!D.settings.speak||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const vv=speechSynthesis.getVoices().find(x=>x.name==$('#vo').value);if(vv)u.voice=vv;u.pitch=D.settings.pitch??.85;u.rate=D.settings.rate??.95;
  u.onstart=()=>$('#orb').classList.add('talk');u.onend=u.onerror=()=>$('#orb').classList.remove('talk');speechSynthesis.speak(u)}
 function log(c,t){const d=document.createElement('div');d.className=c;d.textContent=(c=='u'?'You: ':'Jarvis: ')+t;$('#log').prepend(d)}
 function status(t){$('#status').textContent=t}
@@ -145,7 +145,7 @@ function render(){const q=$('#ns').value.toLowerCase(),ns=D.notes.filter(n=>n.te
  $('#nl').innerHTML=ns.map(n=>`<div class="item" data-id="${n.id}"><div class="tx">${esc(n.text)}<div class="m">${new Date(n.created).toLocaleString()}</div></div><button class="btn" data-a="en">Edit</button><button class="btn warn" data-a="dn">✕</button></div>`).join('')||'<div class="m">No notes.</div>';
  const o={high:0,medium:1,low:2},ts=D.tasks.slice().sort((a,b)=>a.done-b.done||o[a.priority]-o[b.priority]);
  $('#tl').innerHTML=ts.map(t=>`<div class="item ${t.done?'done':''}" data-id="${t.id}"><input type="checkbox" data-a="ct" ${t.done?'checked':''}><div class="tx">${esc(t.text)}</div><span class="tag p-${t.priority}" data-a="pt" title="Change priority">${t.priority}</span><button class="btn warn" data-a="dt">✕</button></div>`).join('')||'<div class="m">No tasks.</div>';
- $('#nN').textContent=D.notes.length;$('#nT').textContent=D.tasks.filter(t=>!t.done).length;$('#ww').value=D.settings.wake;$('#sp').checked=D.settings.speak}
+ $('#nN').textContent=D.notes.length;$('#nT').textContent=D.tasks.filter(t=>!t.done).length;$('#ww').value=D.settings.wake;$('#sp').checked=D.settings.speak;$('#vp').value=D.settings.pitch??.85;$('#vr').value=D.settings.rate??.95}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)show(b.dataset.s);const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('[data-id]').dataset.id,x=a.dataset.a;
  if(x=='dn')deleteMemory('notes',id);if(x=='dt')deleteMemory('tasks',id);if(x=='ct')editMemory('tasks',id,{done:a.checked});
  if(x=='en'){const n=D.notes.find(i=>i.id==id),v=prompt('Edit note',n.text);if(v)editMemory('notes',id,{text:v})}
@@ -162,4 +162,11 @@ $('#cs').onclick=()=>{const v=$('#ci').value;$('#ci').value='';command(v)};$('#c
 $('#si').onclick=signIn;$('#so').onclick=signOut;
 $('#ww').onchange=e=>{D.settings.wake=e.target.value.trim()||'jarvis';save();ui()};$('#sp').onchange=e=>{D.settings.speak=e.target.checked;save()};
 $('#cid').value=ls('jv_cid')||'';render();ui();
+function loadVoices(){if(!window.speechSynthesis)return;const v=speechSynthesis.getVoices(),o=$('#vo');if(!v.length)return;o.innerHTML=v.map(x=>`<option value="${esc(x.name)}">${esc(x.name)} (${x.lang})</option>`).join('');
+ const p=D.settings.voice||(v.find(x=>/en[-_]GB/i.test(x.lang)&&/male|daniel|george|ryan/i.test(x.name))||v.find(x=>/en[-_]GB/i.test(x.lang))||{}).name;if(p)o.value=p}
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
+$('#vo').onchange=e=>{D.settings.voice=e.target.value;save()};
+$('#vp').oninput=e=>{D.settings.pitch=+e.target.value};$('#vr').oninput=e=>{D.settings.rate=+e.target.value};$('#vp').onchange=$('#vr').onchange=()=>save();
+$('#vt').onclick=()=>say('Good evening. All systems are online.');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
